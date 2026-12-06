@@ -19,7 +19,7 @@ Exit codes are `0` for a passing suite, `1` for a regression, and `2` for an inv
 | Deterministic Truthfulness Guard | Each nonempty answer line must match a trusted, approved statement after Unicode NFC and whitespace normalization. Blank answers are rejected. Banned phrases are checked case-insensitively across the complete answer and take precedence over evidence. |
 | PDPA-Aware PII Redactor | Replaces common Thai mobile and fixed-line phone shapes, 13-digit national IDs, and selected bank-account shapes with category markers. The scanner recognizes Thai and ASCII digits and common dash variants while preserving the rest of the text. |
 | Golden-Dataset Eval Gate Runner | Replays `golden_cases.json` and compares the exact guard decision and redacted text. Each case also checks that running the redactor twice leaves the result unchanged. |
-| GitHub Actions CI | Runs `python3 eval_gate.py` on every push and pull request. The **Golden dataset** check is required on `main`. On a fork, add the same required check to its branch protection to enforce the merge gate. |
+| GitHub Actions CI | The workflow runs `python3 eval_gate.py` on pushes and pull requests. Require **Golden dataset** in [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) to block merges when the check fails. |
 
 ## Integration boundaries
 

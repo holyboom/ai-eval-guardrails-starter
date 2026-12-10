@@ -1,36 +1,145 @@
+<div align="center">
+
 # AI Eval & Guardrails Starter
 
-A zero-dependency Python reference implementation for deterministic LLM output evaluation, Thai identifier redaction, and a merge-blocking CI gate. It uses eight synthetic English and Thai fixtures and runs offline.
+**Deterministic LLM truthfulness checks, PDPA-aware Thai PII redaction, and a merge-blocking CI gate — in zero-dependency Python.**
 
-## Run the gate
+[![Eval gate](https://github.com/holyboom/ai-eval-guardrails-starter/actions/workflows/eval-gate.yml/badge.svg)](https://github.com/holyboom/ai-eval-guardrails-starter/actions/workflows/eval-gate.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)
+![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-2ea44f)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-With Python 3.9 or newer, run `python3 eval_gate.py` from the checkout.
+</div>
+
+---
+
+## Overview
+
+`ai-eval-guardrails-starter` is a lightweight, offline-first reference implementation showing how to enforce **deterministic output safety** before an LLM response reaches users or merges into `main`.
+
+```mermaid
+flowchart LR
+    A["Candidate LLM Answer"] --> B["TruthfulnessGuard"]
+    E["Approved Evidence + Banned Claims"] --> B
+    B -->|"allow"| C["ThaiPDPARedactor"]
+    B -->|"banned_claim / unsupported_claim / empty_answer"| F["Fallback / Human Review"]
+    C --> D["Safe, Redacted Output"]
+    G["golden_cases.json (8 fixtures)"] --> H["eval_gate.py"]
+    H -->|"exit 0: pass"| I["Merge Allowed"]
+    H -->|"exit 1: fail / exit 2: invalid"| J["CI Blocks Merge"]
+```
+
+---
+
+## Quick Start
+
+Requires **Python 3.9+** and no third-party packages.
+
+```bash
+git clone https://github.com/holyboom/ai-eval-guardrails-starter.git
+cd ai-eval-guardrails-starter
+python3 eval_gate.py
+```
+
+**Expected output:**
 
 ```json
 {"status": "pass", "total": 8, "passed": 8, "failed": 0, "failures": []}
 ```
 
-Exit codes are `0` for a passing suite, `1` for a regression, and `2` for an invalid or unreadable dataset. Regression output includes case IDs and failed check names. Fixture answers and expected text stay out of the summary.
+### Exit Codes
 
-## What the gate checks
+| Code | Meaning | Details |
+| :---: | --- | --- |
+| `0` | **Pass** | All golden cases match expected guard decisions, redactions, and idempotence checks. |
+| `1` | **Regression** | One or more cases failed; JSON output lists `case` IDs and failed `checks` (without leaking fixture text). |
+| `2` | **Invalid Dataset** | `golden_cases.json` is missing, unreadable, or fails schema validation. |
 
-| Component | Behavior |
+---
+
+## Core Components
+
+### 1. `TruthfulnessGuard` — Deterministic Evidence Gate
+
+Validates that every non-empty line in a candidate answer matches an approved statement after Unicode `NFC` and whitespace normalization. Banned claims are checked case-insensitively across the full answer and take precedence over evidence.
+
+```python
+from guardrails import Decision, TruthfulnessGuard
+
+guard = TruthfulnessGuard(banned_claims=["guaranteed return"])
+decision = guard.evaluate(
+    answer="Policy coverage begins after 30 days.",
+    evidence=["Policy coverage begins after 30 days."],
+)
+assert decision == Decision.ALLOW
+```
+
+| `Decision` | Trigger Condition |
 | --- | --- |
-| Deterministic Truthfulness Guard | Each nonempty answer line must match a trusted, approved statement after Unicode NFC and whitespace normalization. Blank answers are rejected. Banned phrases are checked case-insensitively across the complete answer and take precedence over evidence. |
-| PDPA-Aware PII Redactor | Replaces common Thai mobile and fixed-line phone shapes, 13-digit national IDs, and selected bank-account shapes with category markers. The scanner recognizes Thai and ASCII digits and common dash variants while preserving the rest of the text. |
-| Golden-Dataset Eval Gate Runner | Replays `golden_cases.json` and compares the exact guard decision and redacted text. Each case also checks that running the redactor twice leaves the result unchanged. |
-| GitHub Actions CI | The workflow runs `python3 eval_gate.py` on pushes and pull requests. Require **Golden dataset** in [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) to block merges when the check fails. |
+| `allow` | Non-empty answer, no banned phrases, and every non-empty line matches approved evidence. |
+| `banned_claim` | Any configured banned phrase appears in the normalized answer (case-insensitive). |
+| `unsupported_claim` | One or more non-empty lines do not match any approved evidence statement. |
+| `empty_answer` | The answer is empty or contains only whitespace. |
 
-## Integration boundaries
+### 2. `ThaiPDPARedactor` — PDPA-Aware PII Masking
 
-Supply evidence from a reviewed source outside the model output. Keep one approved statement per line and verify the full candidate answer before deciding whether to release it. A blocked decision should follow the application's fallback or human-review path. The exact-match policy rejects paraphrases and assumes the supplied evidence is accurate. It measures faithfulness to that evidence within the format it accepts.
+Masks common Thai personal identifiers while preserving surrounding text, formatting, and account labels. Recognizes **Thai digits (`๐–๙`)**, **ASCII digits (`0–9`)**, and common Unicode dash/hyphen variants (`‐ ‑ ‒ – — −`).
 
-The redactor recognizes domestic and `+66` phone forms, compact and grouped national IDs, and the `3-1-5-1` account shape. Compact 10- or 12-digit bank identifiers require a supported account label. Numeric shapes can overlap with benign references. Treat the redactor as one data-minimization control, with coverage scoped to the patterns in `guardrails.py`. A deployment's PDPA obligations require separate assessment.
+```python
+from guardrails import ThaiPDPARedactor
 
-## Author
+redactor = ThaiPDPARedactor()
+redactor.redact("ติดต่อ 081-234-5678 หรือเลขที่บัญชี 123-4-56789-0")
+# -> 'ติดต่อ [THAI_PHONE_REDACTED] หรือเลขที่บัญชี [BANK_ACCOUNT_REDACTED]'
+```
 
-Theerawee Rangram (Boom / ธีรวีร์ รางแรม), AI Engineer & AI Solutions Architect in Bangkok, Thailand.
+| Identifier Type | Supported Shapes | Replacement Marker |
+| --- | --- | --- |
+| **Thai Phone** | Domestic (`06x`, `08x`, `09x`, `02`, `03x/04x/05x/07x`) & `+66` | `[THAI_PHONE_REDACTED]` |
+| **National ID** | 13-digit compact or `1-4-5-2-1` grouped | `[THAI_ID_REDACTED]` |
+| **Bank Account** | `3-1-5-1` grouped, or 10-/12-digit with Thai/English account label | `[BANK_ACCOUNT_REDACTED]` |
 
-[Canonical website](https://holyboom.github.io/) · [English profile](https://holyboom.github.io/profile/) · [โปรไฟล์ภาษาไทย](https://holyboom.github.io/th/profile/) · [Plain-text profile](https://holyboom.github.io/llms.txt) · [LinkedIn](https://www.linkedin.com/in/boom-theerawee)
+> **Idempotence Guarantee:** `eval_gate.py` verifies on every golden case that `redactor.redact(redactor.redact(text)) == redactor.redact(text)`.
+
+---
+
+## Merge-Blocking CI Gate
+
+The included GitHub Actions workflow ([`.github/workflows/eval-gate.yml`](.github/workflows/eval-gate.yml)) runs `python3 eval_gate.py` on every `push` and `pull_request` using Python `3.13` with read-only permissions.
+
+To enforce it as a merge blocker:
+1. Go to **Settings → Branches → Branch protection rules** on GitHub.
+2. Enable **Require status checks to pass before merging**.
+3. Select **`Golden dataset`** as a required check.
+
+---
+
+## Integration Boundaries
+
+- **Evidence-bound by design:** Supply `evidence` from a reviewed source outside model output, one approved statement per line. Exact-line matching intentionally rejects paraphrases to guarantee strict faithfulness.
+- **Fallback handling:** Route any non-`allow` decision (`banned_claim`, `unsupported_claim`, `empty_answer`) to a safe fallback response or human review.
+- **PDPA scope:** `ThaiPDPARedactor` is a pattern-based data-minimization control scoped to the patterns in `guardrails.py`. Numeric shapes can overlap with benign reference numbers, and full PDPA compliance requires a separate deployment assessment.
+
+---
+
+## Repository Structure
+
+```text
+.
+├── .github/workflows/eval-gate.yml   # GitHub Actions CI ("Golden dataset" check)
+├── eval_gate.py                      # Offline golden-dataset runner & schema validator
+├── golden_cases.json                 # 8 synthetic English & Thai evaluation fixtures
+├── guardrails.py                     # TruthfulnessGuard & ThaiPDPARedactor
+├── LICENSE                           # MIT License
+└── README.md
+```
+
+---
+
+## Author & License
+
+**Theerawee Rangram (Boom / ธีรวีร์ รางแรม)** — AI Engineer & AI Solutions Architect in Bangkok, Thailand.
+
+[Canonical Website](https://holyboom.github.io/) · [English Profile](https://holyboom.github.io/profile/) · [โปรไฟล์ภาษาไทย](https://holyboom.github.io/th/profile/) · [Plain-Text Profile (`llms.txt`)](https://holyboom.github.io/llms.txt) · [LinkedIn](https://www.linkedin.com/in/boom-theerawee)
 
 Released under the [MIT License](LICENSE).

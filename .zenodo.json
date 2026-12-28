@@ -1,0 +1,54 @@
+{
+  "upload_type": "software",
+  "title": "ai-eval-guardrails-starter: Deterministic LLM Evaluation and Thai PDPA-Aware PII Redaction in Zero-Dependency Python",
+  "version": "0.2.0",
+  "publication_date": "2026-12-28",
+  "access_right": "open",
+  "license": "MIT",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Rangram, Theerawee",
+      "affiliation": "HolyMind AI Engineering, Bangkok, Thailand"
+    }
+  ],
+  "description": "<p><strong>ai-eval-guardrails-starter</strong> (<code>v0.2.0</code>) is a zero-dependency Python 3.9+ reference implementation, CLI regression harness (<code>ai-eval-gate</code>), and merge-blocking GitHub Action demonstrating deterministic Large Language Model (LLM) output evaluation and bilingual Thai Personal Data Protection Act (PDPA) Personal Identifiable Information (PII) redaction.</p><p>Core verifiable components:</p><ul><li><strong>TruthfulnessGuard</strong>: Unicode <code>NFC</code> and whitespace-normalized evidence matching with case-insensitive <code>banned_claims</code> precedence, returning deterministic decisions (<code>allow</code>, <code>banned_claim</code>, <code>unsupported_claim</code>, <code>empty_answer</code>).</li><li><strong>ThaiPDPARedactor</strong>: Bilingual PDPA-aware Thai PII masking supporting both ASCII digits (<code>0-9</code>) and Thai numerals (<code>๐-๙</code>) across Unicode dash variants, verified for double-redaction idempotence.</li><li><strong>eval_gate.py &amp; 8 Golden Fixtures</strong>: Offline-reproducible CI gate emitting deterministic exit codes (<code>0</code> pass, <code>1</code> regression without leaking sensitive fixture payloads to CI logs, <code>2</code> schema/dataset error).</li></ul><p>Bilingual architecture specifications: <a href=\"https://holyboom.github.io/work/ai-eval-guardrails/\">English Specification</a> and <a href=\"https://holyboom.github.io/th/work/ai-eval-guardrails/\">Thai Specification</a> by Theerawee Rangram (Boom).</p>",
+  "keywords": [
+    "LLM Evaluation",
+    "Deterministic Guardrails",
+    "Thai PDPA",
+    "PII Redaction",
+    "Thai NLP",
+    "AI Governance",
+    "AI Experience Engineering",
+    "CI Regression Testing",
+    "Zero-Dependency Python"
+  ],
+  "related_identifiers": [
+    {
+      "scheme": "url",
+      "identifier": "https://holyboom.github.io/work/ai-eval-guardrails/",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-technicalnote"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://holyboom.github.io/th/work/ai-eval-guardrails/",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-technicalnote"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://holyboom.github.io/profile/",
+      "relation": "isSupplementedBy",
+      "resource_type": "other"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://github.com/holyboom/ai-eval-guardrails-starter",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ],
+  "notes": "Clean-room MIT open-source reference implementation by Theerawee Rangram (Boom / ธีรวีร์ รางแรม). Contains zero confidential employer or client data."
+}

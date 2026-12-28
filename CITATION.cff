@@ -1,0 +1,53 @@
+# Citation File Format (CFF) 1.2.0 — https://citation-file-format.github.io/
+# NOTE:
+# 1. Once you register your 16-digit ORCID iD at https://orcid.org/register,
+#    run `python3 bind_orcid_and_zenodo_doi.py --orcid 0000-0000-0000-0000`
+#    (or uncomment `orcid:` below) BEFORE cutting the v0.2.0 GitHub Release.
+# 2. After Zenodo archives v0.2.0 and mints your Concept/Version DOI,
+#    run `python3 bind_orcid_and_zenodo_doi.py --doi 10.5281/zenodo.XXXXXXX`
+#    to inject `doi:` for GitHub's "Cite this repository" APA/BibTeX sidebar.
+cff-version: 1.2.0
+title: "ai-eval-guardrails-starter: Deterministic LLM Evaluation and Thai PDPA-Aware PII Redaction in Zero-Dependency Python"
+message: "If you use this software or reference its evaluation harness and Thai PDPA redaction patterns, please cite it using the metadata from this file."
+type: software
+authors:
+  - family-names: "Rangram"
+    given-names: "Theerawee"
+    alias: "Boom"
+    affiliation: "HolyMind AI Engineering, Bangkok, Thailand"
+    website: "https://holyboom.github.io/profile/"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/holyboom/ai-eval-guardrails-starter"
+url: "https://holyboom.github.io/work/ai-eval-guardrails/"
+repository-artifact: "https://pypi.org/project/ai-eval-guardrails-starter/"
+abstract: >-
+  Zero-dependency Python 3.9+ reference package, CLI regression gate, and
+  GitHub Action for deterministic Large Language Model (LLM) output safety in
+  regulated Thai and bilingual enterprise workflows. Combines Unicode NFC
+  evidence-grounded claim checking with strict banned-claim precedence
+  (TruthfulnessGuard), bilingual Thai Personal Data Protection Act (PDPA) PII
+  redaction across both ASCII digits (0-9) and Thai numerals (๐-๙) with
+  idempotent masking (ThaiPDPARedactor), and an 8-fixture merge-blocking CI
+  evaluation harness (eval_gate.py, exit codes 0/1/2).
+keywords:
+  - "llm-evaluation"
+  - "deterministic-guardrails"
+  - "thai-pdpa"
+  - "pii-redaction"
+  - "thai-nlp"
+  - "ai-governance"
+  - "ai-experience-engineering"
+  - "regression-testing"
+  - "github-actions"
+  - "zero-dependency-python"
+license: MIT
+version: "0.2.0"
+date-released: "2026-12-28"
+references:
+  - type: website
+    title: "Deterministic LLM Evaluation & Thai PDPA PII Redaction in Python — Engineering Specification"
+    authors:
+      - family-names: "Rangram"
+        given-names: "Theerawee"
+    url: "https://holyboom.github.io/work/ai-eval-guardrails/"
+    date-accessed: "2026-12-28"

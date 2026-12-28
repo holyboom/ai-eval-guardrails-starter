@@ -1,0 +1,145 @@
+name: "AI Eval & Thai PDPA Guardrails Gate"
+author: "Theerawee Rangram (holyboom)"
+description: "Deterministic zero-dependency Python CI gate for LLM truthfulness evidence matching and Thai PDPA PII redaction (0-9 & ๐-๙)."
+
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  dataset-path:
+    description: "Path to the golden_cases.json evaluation dataset relative to GITHUB_WORKSPACE (leave empty to run the bundled 8-case EN/TH verification suite)."
+    required: false
+    default: ""
+  python-version:
+    description: "Python 3.9+ version used to execute the deterministic guardrail gate."
+    required: false
+    default: "3.13"
+  fail-on-regression:
+    description: "Exit non-zero (block PR merge) when exit_code is 1 (regression) or 2 (invalid dataset). Set to 'false' for report-only mode."
+    required: false
+    default: "true"
+  write-step-summary:
+    description: "Write a privacy-safe Markdown evaluation table (zero fixture PII leaked) to GITHUB_STEP_SUMMARY."
+    required: false
+    default: "true"
+
+outputs:
+  status:
+    description: "Evaluation status ('pass' or 'fail')."
+    value: ${{ steps.eval-gate.outputs.status }}
+  total:
+    description: "Total golden cases evaluated."
+    value: ${{ steps.eval-gate.outputs.total }}
+  passed:
+    description: "Number of golden cases passing all 3 invariants (guard_decision, redaction, redaction_idempotence)."
+    value: ${{ steps.eval-gate.outputs.passed }}
+  failed:
+    description: "Number of golden cases failing one or more invariants."
+    value: ${{ steps.eval-gate.outputs.failed }}
+  exit-code:
+    description: "Deterministic gate exit code (0 = pass, 1 = regression, 2 = invalid dataset)."
+    value: ${{ steps.eval-gate.outputs.exit_code }}
+  result-json:
+    description: "Single-line privacy-safe JSON summary emitted by the gate."
+    value: ${{ steps.eval-gate.outputs.result_json }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python ${{ inputs.python-version }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run Deterministic LLM Truthfulness & Thai PDPA Gate
+      id: eval-gate
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WORKSPACE_PATH: ${{ github.workspace }}
+        INPUT_DATASET_PATH: ${{ inputs.dataset-path }}
+        INPUT_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-step-summary }}
+      run: |
+        set -euo pipefail
+        python3 - << 'PY'
+        import json
+        import os
+        from pathlib import Path
+        import sys
+
+        action_path = Path(os.environ["ACTION_PATH"]).resolve()
+        workspace_path = Path(os.environ.get("WORKSPACE_PATH") or ".").resolve()
+        sys.path.insert(0, str(action_path))
+
+        from ai_eval_guardrails.eval_gate import DATASET_PATH as BUNDLED_DATASET, evaluate_dataset
+
+        raw_dataset = os.environ.get("INPUT_DATASET_PATH", "").strip()
+        if raw_dataset:
+            candidate = Path(raw_dataset)
+            dataset_path = candidate if candidate.is_absolute() else (workspace_path / candidate)
+        else:
+            dataset_path = BUNDLED_DATASET
+
+        exit_code, payload = evaluate_dataset(dataset_path)
+        result_json = json.dumps(payload, separators=(",", ":"))
+        print(result_json)
+
+        status = str(payload.get("status", "fail"))
+        total = int(payload.get("total", 0))
+        passed = int(payload.get("passed", 0))
+        failed = int(payload.get("failed", 0))
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"status={status}\n")
+                fh.write(f"total={total}\n")
+                fh.write(f"passed={passed}\n")
+                fh.write(f"failed={failed}\n")
+                fh.write(f"exit_code={exit_code}\n")
+                fh.write(f"result_json={result_json}\n")
+
+        write_summary = os.environ.get("INPUT_WRITE_SUMMARY", "true").strip().lower() == "true"
+        gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if write_summary and gh_summary:
+            icon = "✅" if exit_code == 0 else "❌"
+            lines = [
+                f"### {icon} AI Eval & Thai PDPA Guardrails Gate (`{status.upper()}`)",
+                "",
+                "| Metric | Value |",
+                "| :--- | :--- |",
+                f"| **Dataset** | `{dataset_path.name}` |",
+                f"| **Exit Code** | `{exit_code}` (`0`=pass, `1`=regression, `2`=invalid dataset) |",
+                f"| **Total Cases** | `{total}` |",
+                f"| **Passed** | `{passed}` |",
+                f"| **Failed** | `{failed}` |",
+            ]
+            failures = payload.get("failures") or []
+            if isinstance(failures, list) and failures:
+                lines.extend([
+                    "",
+                    "#### Failing Case IDs (Zero Fixture Text Leaked)",
+                    "| Case ID | Failed Invariants |",
+                    "| :--- | :--- |",
+                ])
+                for item in failures:
+                    if isinstance(item, dict):
+                        cid = item.get("case", "unknown")
+                        checks = ", ".join(f"`{c}`" for c in (item.get("checks") or []))
+                        lines.append(f"| `{cid}` | {checks} |")
+            if "error" in payload:
+                lines.extend(["", f"> **Dataset Error:** `{payload['error']}`"])
+            lines.extend([
+                "",
+                "_Powered by [`holyboom/ai-eval-guardrails-starter`](https://holyboom.github.io/work/ai-eval-guardrails/) (Zero-dependency Python 3.9+ · MIT)_",
+                "",
+            ])
+            with open(gh_summary, "a", encoding="utf-8") as sf:
+                sf.write("\n".join(lines))
+
+        fail_on_reg = os.environ.get("INPUT_FAIL_ON_REGRESSION", "true").strip().lower() == "true"
+        if fail_on_reg and exit_code != 0:
+            raise SystemExit(exit_code)
+        PY

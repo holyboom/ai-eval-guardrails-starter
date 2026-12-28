@@ -2,9 +2,10 @@
 
 # AI Eval & Guardrails Starter
 
-**Deterministic LLM truthfulness checks, PDPA-aware Thai PII redaction, and a merge-blocking CI gate — in zero-dependency Python.**
+**Deterministic LLM truthfulness checks, PDPA-aware Thai PII redaction (`0–9` & `๐–๙`), and a merge-blocking GitHub Action & PyPI CLI gate — in zero-dependency Python.**
 
 [![Eval gate](https://github.com/holyboom/ai-eval-guardrails-starter/actions/workflows/eval-gate.yml/badge.svg)](https://github.com/holyboom/ai-eval-guardrails-starter/actions/workflows/eval-gate.yml)
+[![PyPI](https://img.shields.io/pypi/v/ai-eval-guardrails-starter?color=3776AB&logo=pypi&logoColor=white)](https://pypi.org/project/ai-eval-guardrails-starter/)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-2ea44f)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
@@ -15,25 +16,66 @@
 
 ## Overview
 
-`ai-eval-guardrails-starter` is a lightweight, offline-first reference implementation showing how to enforce **deterministic output safety** before an LLM response reaches users or merges into `main`.
+`ai-eval-guardrails-starter` is a lightweight, offline-first reference package and GitHub Marketplace Action showing how to enforce **deterministic output safety** before an LLM response reaches users or merges into `main`.
+
+- **Architecture Specification for This Package (EN):** [https://holyboom.github.io/work/ai-eval-guardrails/](https://holyboom.github.io/work/ai-eval-guardrails/) · **[สถาปัตยกรรมภาษาไทย (TH)](https://holyboom.github.io/th/work/ai-eval-guardrails/)**
+- **Pillar 01 — Bounded Multi-Agent Autonomy (`E0–E3`):** [https://holyboom.github.io/work/verified-autonomous-agents/](https://holyboom.github.io/work/verified-autonomous-agents/) · **[ฉบับภาษาไทย (TH)](https://holyboom.github.io/th/work/verified-autonomous-agents/)**
+- **Pillar 02 — PostgreSQL `FORCE RLS` & FastAPI Capability Scopes:** [https://holyboom.github.io/work/enterprise-ai-rls-architecture/](https://holyboom.github.io/work/enterprise-ai-rls-architecture/) · **[ฉบับภาษาไทย (TH)](https://holyboom.github.io/th/work/enterprise-ai-rls-architecture/)**
+- **Holyboom AI Forecast Scorecard #01 — Waymo CPUC Q3 2026 & 2027 Brier Forecasts:** [https://holyboom.github.io/work/waymo-forecast/](https://holyboom.github.io/work/waymo-forecast/) · **[ฉบับภาษาไทย (TH)](https://holyboom.github.io/th/work/waymo-forecast/)**
+- **All 16 Enterprise AI Specifications & Case Studies Hub:** [English Directory (`/work/`)](https://holyboom.github.io/work/) · **[สารบัญภาษาไทย (`/th/work/`)](https://holyboom.github.io/th/work/)**
 
 ```mermaid
 flowchart LR
-    A["Candidate LLM Answer"] --> B["TruthfulnessGuard"]
-    E["Approved Evidence + Banned Claims"] --> B
-    B -->|"allow"| C["ThaiPDPARedactor"]
-    B -->|"banned_claim / unsupported_claim / empty_answer"| F["Fallback / Human Review"]
-    C --> D["Safe, Redacted Output"]
-    G["golden_cases.json (8 fixtures)"] --> H["eval_gate.py"]
-    H -->|"exit 0: pass"| I["Merge Allowed"]
-    H -->|"exit 1: fail / exit 2: invalid"| J["CI Blocks Merge"]
+  A["Candidate LLM Answer"] --> B["TruthfulnessGuard"]
+  E["Approved Evidence + Banned Claims"] --> B
+  B -->|"allow"| C["ThaiPDPARedactor"]
+  B -->|"banned_claim / unsupported_claim / empty_answer"| F["Policy Fallback / Exception Hard Gate"]
+  C --> D["Safe, Redacted Output"]
+  G["golden_cases.json (8 fixtures)"] --> H["ai-eval-gate / GitHub Action"]
+  H -->|"exit 0: pass"| I["Merge Allowed"]
+  H -->|"exit 1: fail / exit 2: invalid"| J["CI Blocks Merge"]
 ```
 
 ---
 
 ## Quick Start
 
-Requires **Python 3.9+** and no third-party packages.
+Requires **Python 3.9+** and **zero** third-party runtime dependencies.
+
+### Option A — Install from PyPI
+
+```bash
+pip install ai-eval-guardrails-starter
+
+# Run the bundled 8-case EN/TH verification gate
+ai-eval-gate
+
+# Evaluate your own project's golden fixture file
+ai-eval-gate --dataset path/to/golden_cases.json
+```
+
+### Option B — Use directly in GitHub Actions (Marketplace Composite Action)
+
+```yaml
+name: LLM Eval & Thai PDPA Gate
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Deterministic LLM Truthfulness & Thai PDPA Gate
+        uses: holyboom/ai-eval-guardrails-starter@v0.2.0
+        with:
+          dataset-path: golden_cases.json # omit to run bundled 8-case self-test
+          python-version: "3.13"
+```
+
+### Option C — Run from a clean repository clone
 
 ```bash
 git clone https://github.com/holyboom/ai-eval-guardrails-starter.git
@@ -57,16 +99,16 @@ python3 eval_gate.py
 
 ---
 
-## Core Components
+## Core Python API (`ai_eval_guardrails`)
 
 ### 1. `TruthfulnessGuard` — Deterministic Evidence Gate
 
 Validates that every non-empty line in a candidate answer matches an approved statement after Unicode `NFC` and whitespace normalization. Banned claims are checked case-insensitively across the full answer and take precedence over evidence.
 
 ```python
-from guardrails import Decision, TruthfulnessGuard
+from ai_eval_guardrails import Decision, TruthfulnessGuard
 
-guard = TruthfulnessGuard(banned_claims=["guaranteed return"])
+guard = TruthfulnessGuard(banned_claims=["guaranteed return", "รับประกันผลตอบแทน"])
 decision = guard.evaluate(
     answer="Policy coverage begins after 30 days.",
     evidence=["Policy coverage begins after 30 days."],
@@ -74,72 +116,30 @@ decision = guard.evaluate(
 assert decision == Decision.ALLOW
 ```
 
-| `Decision` | Trigger Condition |
-| --- | --- |
-| `allow` | Non-empty answer, no banned phrases, and every non-empty line matches approved evidence. |
-| `banned_claim` | Any configured banned phrase appears in the normalized answer (case-insensitive). |
-| `unsupported_claim` | One or more non-empty lines do not match any approved evidence statement. |
-| `empty_answer` | The answer is empty or contains only whitespace. |
-
 ### 2. `ThaiPDPARedactor` — PDPA-Aware PII Masking
 
 Masks common Thai personal identifiers while preserving surrounding text, formatting, and account labels. Recognizes **Thai digits (`๐–๙`)**, **ASCII digits (`0–9`)**, and common Unicode dash/hyphen variants (`‐ ‑ ‒ – — −`).
 
 ```python
-from guardrails import ThaiPDPARedactor
+from ai_eval_guardrails import ThaiPDPARedactor
 
 redactor = ThaiPDPARedactor()
-redactor.redact("ติดต่อ 081-234-5678 หรือเลขที่บัญชี 123-4-56789-0")
+redactor.redact("ติดต่อ ๐๘๑-๒๓๔-๕๖๗๘ หรือเลขที่บัญชี 123-4-56789-0")
 # -> 'ติดต่อ [THAI_PHONE_REDACTED] หรือเลขที่บัญชี [BANK_ACCOUNT_REDACTED]'
-```
-
-| Identifier Type | Supported Shapes | Replacement Marker |
-| --- | --- | --- |
-| **Thai Phone** | Domestic (`06x`, `08x`, `09x`, `02`, `03x/04x/05x/07x`) & `+66` | `[THAI_PHONE_REDACTED]` |
-| **National ID** | 13-digit compact or `1-4-5-2-1` grouped | `[THAI_ID_REDACTED]` |
-| **Bank Account** | `3-1-5-1` grouped, or 10-/12-digit with Thai/English account label | `[BANK_ACCOUNT_REDACTED]` |
-
-> **Idempotence Guarantee:** `eval_gate.py` verifies on every golden case that `redactor.redact(redactor.redact(text)) == redactor.redact(text)`.
-
----
-
-## Merge-Blocking CI Gate
-
-The included GitHub Actions workflow ([`.github/workflows/eval-gate.yml`](.github/workflows/eval-gate.yml)) runs `python3 eval_gate.py` on every `push` and `pull_request` using Python `3.13` with read-only permissions.
-
-To enforce it as a merge blocker:
-1. Go to **Settings → Branches → Branch protection rules** on GitHub.
-2. Enable **Require status checks to pass before merging**.
-3. Select **`Golden dataset`** as a required check.
-
----
-
-## Integration Boundaries
-
-- **Evidence-bound by design:** Supply `evidence` from a reviewed source outside model output, one approved statement per line. Exact-line matching intentionally rejects paraphrases to guarantee strict faithfulness.
-- **Fallback handling:** Route any non-`allow` decision (`banned_claim`, `unsupported_claim`, `empty_answer`) to a safe fallback response or human review.
-- **PDPA scope:** `ThaiPDPARedactor` is a pattern-based data-minimization control scoped to the patterns in `guardrails.py`. Numeric shapes can overlap with benign reference numbers, and full PDPA compliance requires a separate deployment assessment.
-
----
-
-## Repository Structure
-
-```text
-.
-├── .github/workflows/eval-gate.yml   # GitHub Actions CI ("Golden dataset" check)
-├── eval_gate.py                      # Offline golden-dataset runner & schema validator
-├── golden_cases.json                 # 8 synthetic English & Thai evaluation fixtures
-├── guardrails.py                     # TruthfulnessGuard & ThaiPDPARedactor
-├── LICENSE                           # MIT License
-└── README.md
 ```
 
 ---
 
 ## Author & License
 
-**Theerawee Rangram (Boom / ธีรวีร์ รางแรม)** — AI Engineer & AI Solutions Architect in Bangkok, Thailand.
+**Theerawee Rangram (Boom / ธีรวีร์ รางแรม)** — AI Solutions Architect & AI Experience Engineer in Bangkok, Thailand.
 
-[Canonical Website](https://holyboom.github.io/) · [English Profile](https://holyboom.github.io/profile/) · [โปรไฟล์ภาษาไทย](https://holyboom.github.io/th/profile/) · [Plain-Text Profile (`llms.txt`)](https://holyboom.github.io/llms.txt) · [LinkedIn](https://www.linkedin.com/in/boom-theerawee)
+[Canonical Website](https://holyboom.github.io/) · [Engineering Specs Hub (`/work/`)](https://holyboom.github.io/work/) · [Specification (`ai-eval-guardrails`)](https://holyboom.github.io/work/ai-eval-guardrails/) · [PostgreSQL `FORCE RLS`](https://holyboom.github.io/work/enterprise-ai-rls-architecture/) · [Bounded Autonomy (`E0–E3`)](https://holyboom.github.io/work/verified-autonomous-agents/) · [Waymo Scorecard #01](https://holyboom.github.io/work/waymo-forecast/) · [English Profile](https://holyboom.github.io/profile/) · [โปรไฟล์ภาษาไทย](https://holyboom.github.io/th/profile/) · [`llms.txt`](https://holyboom.github.io/llms.txt) · [`llms-full.txt`](https://holyboom.github.io/llms-full.txt) · [LinkedIn](https://www.linkedin.com/in/boom-theerawee) · [DEV Community](https://dev.to/holyboom_81)
 
 Released under the [MIT License](LICENSE).
+
+## Author & Enterprise AI Architecture Context
+
+Created by **Theerawee Rangram (Boom · ธีรวีร์ รางแรม)** — AI Solutions Architect, AI Experience Engineer, and AI Engineer in Bangkok, Thailand ([Profile](https://holyboom.github.io/profile/) · [Engineering Specs Hub](https://holyboom.github.io/work/)).
+
+> *"I make complex AI systems feel simple to use and easier for enterprises to trust."*

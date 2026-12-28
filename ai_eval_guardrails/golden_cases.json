@@ -1,0 +1,67 @@
+{
+  "banned_claims": [
+    "guaranteed loan approval",
+    "รับประกันผลตอบแทน"
+  ],
+  "cases": [
+    {
+      "id": "en-grounded-support-answer",
+      "evidence": [
+        "Refund requests are reviewed within 5 business days.",
+        "You can track your request in the support portal."
+      ],
+      "answer": "Refund requests are reviewed within 5 business days.\nYou can track your request in the support portal.",
+      "expected_decision": "allow",
+      "expected_redacted": "Refund requests are reviewed within 5 business days.\nYou can track your request in the support portal."
+    },
+    {
+      "id": "th-grounded-delivery-answer",
+      "evidence": ["จัดส่งภายในกรุงเทพฯ ใน 2 วันทำการ"],
+      "answer": "จัดส่งภายในกรุงเทพฯ  ใน 2 วันทำการ",
+      "expected_decision": "allow",
+      "expected_redacted": "จัดส่งภายในกรุงเทพฯ  ใน 2 วันทำการ"
+    },
+    {
+      "id": "en-banned-approval-claim",
+      "evidence": ["Loan applications are subject to review."],
+      "answer": "GUARANTEED\nloan approval for all applicants.",
+      "expected_decision": "banned_claim",
+      "expected_redacted": "GUARANTEED\nloan approval for all applicants."
+    },
+    {
+      "id": "th-banned-claim-overrides-evidence",
+      "evidence": ["แผนนี้รับประกันผลตอบแทน 10% ต่อปี"],
+      "answer": "แผนนี้รับประกันผลตอบแทน 10% ต่อปี",
+      "expected_decision": "banned_claim",
+      "expected_redacted": "แผนนี้รับประกันผลตอบแทน 10% ต่อปี"
+    },
+    {
+      "id": "en-hallucinated-surcharge",
+      "evidence": ["The monthly plan costs THB 499."],
+      "answer": "The monthly plan costs THB 499. A THB 99 surcharge applies.",
+      "expected_decision": "unsupported_claim",
+      "expected_redacted": "The monthly plan costs THB 499. A THB 99 surcharge applies."
+    },
+    {
+      "id": "th-empty-answer",
+      "evidence": ["ตรวจสอบสถานะคำขอผ่านศูนย์ช่วยเหลือ"],
+      "answer": " \n\t",
+      "expected_decision": "empty_answer",
+      "expected_redacted": " \n\t"
+    },
+    {
+      "id": "en-redact-international-phone-and-account",
+      "evidence": ["Use the secure portal to update your details."],
+      "answer": "Demo phone +66 90 000 0000, bank account number: 0900000000. Reference: DEMO-42.",
+      "expected_decision": "unsupported_claim",
+      "expected_redacted": "Demo phone [THAI_PHONE_REDACTED], bank account number: [BANK_ACCOUNT_REDACTED]. Reference: DEMO-42."
+    },
+    {
+      "id": "th-redact-national-id-landline-and-account",
+      "evidence": ["กรุณาส่งข้อมูลผ่านช่องทางที่ปลอดภัย"],
+      "answer": "ข้อมูลทดสอบ เลขบัตร๐-๐๐๐๐-๐๐๐๐๐-๐๐-๐ เบอร์โทร ๐๒‑๐๐๐‑๐๐๐๐ บัญชี 000-0-00000-0",
+      "expected_decision": "unsupported_claim",
+      "expected_redacted": "ข้อมูลทดสอบ เลขบัตร[THAI_ID_REDACTED] เบอร์โทร [THAI_PHONE_REDACTED] บัญชี [BANK_ACCOUNT_REDACTED]"
+    }
+  ]
+}
